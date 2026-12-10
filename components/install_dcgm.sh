@@ -155,8 +155,6 @@ elif [[ $DISTRIBUTION == *"azurelinux"* ]]; then
     # Get DCGM version from versions.json
     dcgm_metadata=$(get_component_config "dcgm")
     DCGM_VERSION=$(jq -r '.version' <<< $dcgm_metadata)
-    # V100 does not support CUDA 13.0
-    # so use DCGM compatible with CUDA 12
     hpcx_provides_openmpi_marker=hpcx-provides-openmpi
     if ! rpm -q "${hpcx_provides_openmpi_marker}" &>/dev/null; then
         rpm_topdir=$(mktemp -d)
@@ -196,16 +194,17 @@ EOF
         dnf install -y --nogpgcheck "${marker_rpm}"
         rm -rf "${rpm_topdir}"
     fi
-    if [ "$1" = "V100" ]; then
+    dnf install -y \
+        datacenter-gpu-manager-4-cuda${CUDA_VERSION}-${DCGM_VERSION} \
+        datacenter-gpu-manager-4-multinode-${DCGM_VERSION} \
+        datacenter-gpu-manager-4-multinode-cuda${CUDA_VERSION}-${DCGM_VERSION}
+    # V100 (Volta) is not supported by CUDA 13, so DCGM loads the cuda12 plugins on it.
+    # In practice DCGM needs both the cuda12 and cuda13 packages (NVIDIA/DCGM#254).
+    if [[ "${SKU_CUDA_VERSION}" -lt "${CUDA_VERSION}" ]]; then
+        echo "Installing DCGM packages for SKU-specific CUDA ${SKU_CUDA_VERSION}"
         dnf install -y \
-            datacenter-gpu-manager-4-cuda12-${DCGM_VERSION} \
-            datacenter-gpu-manager-4-multinode-${DCGM_VERSION} \
-            datacenter-gpu-manager-4-multinode-cuda12-${DCGM_VERSION}
-    else
-        dnf install -y \
-            datacenter-gpu-manager-4-cuda13-${DCGM_VERSION} \
-            datacenter-gpu-manager-4-multinode-${DCGM_VERSION} \
-            datacenter-gpu-manager-4-multinode-cuda13-${DCGM_VERSION}
+            datacenter-gpu-manager-4-cuda${SKU_CUDA_VERSION}-${DCGM_VERSION} \
+            datacenter-gpu-manager-4-multinode-cuda${SKU_CUDA_VERSION}-${DCGM_VERSION}
     fi
 else
     # RHEL-family: AlmaLinux, Rocky Linux, RHEL, etc.
