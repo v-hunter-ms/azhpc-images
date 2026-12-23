@@ -31,10 +31,6 @@ dnf install -y wget \
                net-tools \
                python3.12
 
-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.9 20
-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 10
-alternatives --set python3 /usr/bin/python3.9
-
 # Install EPEL repository
 dnf install -y epel-release
 
@@ -95,7 +91,8 @@ if sku_uses_ipoib; then
     echo ib_ipoib | sudo tee /etc/modules-load.d/ib_ipoib.conf
 fi
 
-# copy kvp client file
+# Install Hyper-V KVP daemon and copy the KVP client
+$COMPONENT_DIR/install_hyperv_kvp.sh
 $COMPONENT_DIR/copy_kvp_client.sh
 
 # copy torset tool
